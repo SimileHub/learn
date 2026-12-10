@@ -1,0 +1,88 @@
+# Learn 仓库根级忽略规则
+#
+# 这里只写整个仓库通用的东西。site/ 有自己的 .gitignore，两者叠加生效。
+# 有几类文件是故意不忽略的，别顺手加规则：
+#   docs/*.pdf             10 本手册的成品，随仓库发布
+#   docs/theme.typ         Typst 排版主题，_shared/theme.typ 是主副本
+#   *-lock.json            package-lock.json 锁定依赖版本
+#   site/src/data/content.json  由脚本生成，但站点构建直接读取，需要提交
+#   03-nextjs/demo/next-env.d.ts  Next 生成的文件，但本仓库已收录
+
+# ── 系统与编辑器 ──────────────────────────────────────────────────
+.DS_Store
+Thumbs.db
+Desktop.ini
+*.swp
+*.swo
+*~
+.idea/
+.vscode/*
+!.vscode/extensions.json
+*.iml
+
+# ── 日志、临时文件、密钥 ─────────────────────────────────────────
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+.env
+.env.*
+!.env.example
+
+# ── Node.js（01–04 与 site）──────────────────────────────────────
+node_modules/
+.npm/
+.pnpm-store/
+.vite/
+*.tsbuildinfo
+
+# 站点构建产物：npm run build 生成的自包含单文件
+# 要把它提交进仓库时用：git add -f site/dist/index.html
+site/dist/
+
+# Next.js 构建缓存与产物（03-nextjs/demo）
+03-nextjs/demo/.next/
+03-nextjs/demo/out/
+03-nextjs/demo/build/
+
+# ── Go（06-go-gin/demo）──────────────────────────────────────────
+# go.sum 需要提交；这里只挡编译出来的可执行文件与测试产物
+06-go-gin/demo/demo
+06-go-gin/demo/demo.exe
+*.test
+coverage.out
+
+# ── Java / Maven（07-spring-boot/demo）───────────────────────────
+07-spring-boot/demo/target/
+*.class
+
+# ── Dart / Flutter（08-flutter/demo）─────────────────────────────
+.dart_tool/
+.packages
+08-flutter/demo/build/
+08-flutter/demo/.flutter-plugins
+08-flutter/demo/.flutter-plugins-dependencies
+08-flutter/demo/android/local.properties
+
+# ── Python（05-python-fastapi / 09-pytorch / 10-langchain-rag）──
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+coverage.xml
+htmlcov/
+.ipynb_checkpoints/
+
+# 运行产生的本地数据：SQLite 库、训练出来的权重、导出模型
+*.db
+*.sqlite
+*.sqlite3
+*.pt
+*.pth
+*.onnx

@@ -1,0 +1,82 @@
+@import "tailwindcss";
+
+/* BoardUI expects the app to expose the two family variables it loads. */
+:root {
+  --font-inter: "Inter";
+  --font-mono-source: "JetBrains Mono";
+}
+
+/* Latin from BoardUI's fonts, CJK from the best sans the platform has. */
+@theme {
+  --font-sans: var(--font-inter), "PingFang SC", "HarmonyOS Sans SC", "Microsoft YaHei UI", "Microsoft YaHei", "Noto Sans SC", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-mono-source), "Cascadia Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, "Microsoft YaHei", monospace;
+}
+
+/* Long-form reading. CJK needs more leading than BoardUI's 14/20 UI text. */
+.prose-p { font-size: 1rem; line-height: 1.85; }
+.prose-lead { font-size: 1.0625rem; line-height: 1.8; }
+.prose-sm { font-size: 0.9375rem; line-height: 1.75; }
+.prose-code { font-family: var(--font-mono); font-size: 0.875em; }
+.reader-sm .prose-p { font-size: 0.9375rem; }
+.reader-sm .prose-lead { font-size: 1rem; }
+.reader-lg .prose-p { font-size: 1.125rem; }
+.reader-lg .prose-lead { font-size: 1.1875rem; }
+
+/* Code blocks: every colour is a BoardUI semantic token, so dark mode is free. */
+.code-block { font-family: var(--font-mono); font-size: 0.8125rem; line-height: 1.75; tab-size: 2; }
+.tok-comment { color: var(--color-text-tertiary); }
+.tok-string { color: var(--color-status-lime-text); }
+.tok-number { color: var(--color-status-orange-text); }
+.tok-keyword { color: var(--color-status-purple-text); }
+.tok-type { color: var(--color-status-cyan-text); }
+.tok-fn { color: var(--color-status-blue-text); }
+.tok-anno { color: var(--color-status-yellow-text); }
+.tok-punct { color: var(--color-text-secondary); }
+
+/* Slim, quiet scrollbars: the app has several internal scroll regions.
+   Chromium gets a custom 6px pill; Firefox falls back to its thin one. */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track,
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background-color: var(--color-foreground-icon-quaternary);
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background-color: var(--color-foreground-icon-tertiary);
+}
+@supports not selector(::-webkit-scrollbar) {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-foreground-icon-quaternary) transparent;
+  }
+}
+
+/* The sidebar list is short and has the ScrollFade cue, so it scrolls without
+   a bar: a thumb there would sit on top of the selected row's right edge. */
+.no-scrollbar {
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* Progress ring and flashcard flip. */
+.ring-arc { transition: stroke-dashoffset 700ms cubic-bezier(0.22, 1, 0.36, 1); }
+.flip-card { perspective: 1400px; }
+.flip-inner { transition: transform 420ms cubic-bezier(0.22, 1, 0.36, 1); transform-style: preserve-3d; }
+.flip-inner[data-flipped="true"] { transform: rotateY(180deg); }
+.flip-face { backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.flip-back { transform: rotateY(180deg); }
+
+@media (prefers-reduced-motion: reduce) {
+  .ring-arc,
+  .flip-inner {
+    transition: none;
+  }
+}

@@ -1,0 +1,2 @@
+langchain-core==1.9.2
+langchain-text-splitters==1.2.0

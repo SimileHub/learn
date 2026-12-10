@@ -1,0 +1,31 @@
+# 依赖
+node_modules/
+
+# 构建产物：npm run build 生成的单文件站点
+# 需要把构建结果提交进仓库时，用 git add -f site/dist/index.html
+dist/
+
+# Vite 本地缓存与本地覆盖配置
+.vite/
+*.local
+
+# 环境变量与密钥（保留示例文件）
+.env
+.env.*
+!.env.example
+
+# 日志
+*.log
+npm-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# 编辑器与系统
+.DS_Store
+Thumbs.db
+Desktop.ini
+.idea/
+.vscode/*
+!.vscode/extensions.json
+*.swp
+*~
