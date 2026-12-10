@@ -1,9 +1,8 @@
 # 依赖
 node_modules/
 
-# 构建产物：npm run build 生成的单文件站点
-# 需要把构建结果提交进仓库时，用 git add -f site/dist/index.html
-dist/
+# 构建产物：dist/ 是随仓库提交的发布件
+# 改完源码后 npm run build，再把 dist/ 的改动一起提交（所以这里不忽略 dist/）
 
 # Vite 本地缓存与本地覆盖配置
 .vite/

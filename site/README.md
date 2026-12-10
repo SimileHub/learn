@@ -129,7 +129,7 @@ site/
 │  ├─ components/reader/       # 富文本、术语标注、术语表视图、代码块、表格、提示框、流程图
 │  ├─ components/base|application|foundations/   # BoardUI 源码组件
 │  └─ styles/                  # theme / typography / globals / app
-└─ dist/                       # 构建产物（被 .gitignore 忽略）
+└─ dist/                       # 构建产物（随仓库提交）
 ```
 
 ## 设计与实现说明
@@ -143,9 +143,9 @@ site/
 
 ## 发布
 
-`dist/index.html` 是自包含单文件（约 2.0 MB），放到任意静态托管即可（GitHub Pages、对象存储、Netlify 等），不需要服务端配置。
+`dist/index.html` 是自包含单文件（约 1.9 MB，gzip 约 770 KB），放到任意静态托管即可（GitHub Pages、对象存储、Netlify 等），不需要服务端配置。
 
-`dist/` 被 `.gitignore` 忽略，仓库里不含构建产物。发布前先执行 `npm run build`；如果确实要把构建结果提交进仓库，使用 `git add -f site/dist/index.html`。
+`dist/` 随仓库提交，克隆下来双击就能读。改完 `src/` 后要执行 `npm run build`，把 `dist/` 的改动一起提交；否则网页还是旧内容。
 
 ## 已知限制
 

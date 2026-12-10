@@ -37,9 +37,8 @@ node_modules/
 .vite/
 *.tsbuildinfo
 
-# 站点构建产物：npm run build 生成的自包含单文件
-# 要把它提交进仓库时用：git add -f site/dist/index.html
-site/dist/
+# 站点构建产物 site/dist/ 是特意提交的发布件（单文件 index.html + favicon）。
+# 改完 site/ 源码后执行 npm run build，把 dist/ 的改动一起提交，所以这里不忽略它。
 
 # Next.js 构建缓存与产物（03-nextjs/demo）
 03-nextjs/demo/.next/
