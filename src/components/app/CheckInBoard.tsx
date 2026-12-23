@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import {
   RiAddLine,
   RiArrowLeftSLine,
@@ -14,30 +14,39 @@ import { Button } from '@/components/base/buttons/button'
 import { Checkbox } from '@/components/base/checkbox/checkbox'
 import { Input } from '@/components/base/input/input'
 import { AlertDialog } from '@/components/base/modal/modal'
+import { ProgressBar } from '@/components/base/progress/progress'
 import { toast } from '@/components/base/toast/toast'
 import { cx } from '@/utils/cx'
 import {
   addTask,
-  formatDay,
+  dateKey,
   formatFullDay,
   formatMinutes,
   longestStreakOf,
+  monthCount,
   monthTitle,
   parseKey,
   readOn,
   removeTask,
   streakOf,
-  todayKey,
   toggleTask,
   totalCheckIns,
   undoCheckIn,
   useStudy,
   useToday,
+  weekCount,
+  type CheckInRecord,
 } from '@/lib/study'
 import { CheckInModal, type CheckInNote } from './CheckInModal'
 import { MonthCalendar } from './MonthCalendar'
 
 const MILESTONES = [3, 7, 14, 21, 30, 60, 100]
+
+interface CheckInDialog {
+  action: 'edit' | 'delete'
+  day: string
+  original?: CheckInRecord
+}
 
 /**
  * 每日打卡页：月历 + 选中日详情 + 统计与里程碑 + 最近记录 + 今日任务。
@@ -46,34 +55,42 @@ const MILESTONES = [3, 7, 14, 21, 30, 60, 100]
 export function CheckInBoard({ notes }: { notes: CheckInNote[] }) {
   const state = useStudy()
   const today = useToday()
-  const [cursor, setCursor] = useState(() => {
-    const now = new Date()
-    return { year: now.getFullYear(), month: now.getMonth() }
-  })
-  const [selected, setSelected] = useState(() => todayKey())
-  const [modalOpen, setModalOpen] = useState(false)
-  const [confirmOpen, setConfirmOpen] = useState(false)
+  // 没有选中历史日期时随本地日期更新。弹窗打开后锁定操作日期和当时的记录。
+  const [historyDay, setHistoryDay] = useState<string | null>(null)
+  const [dialog, setDialog] = useState<CheckInDialog | null>(null)
+  const detailRef = useRef<HTMLElement>(null)
   const [taskText, setTaskText] = useState('')
 
   if (!today) return <div className="h-96" />
 
+  const selected = dialog?.day ?? historyDay ?? today
+  const date = parseKey(selected)
+  const year = date.getFullYear()
+  const month = date.getMonth()
+  const atCurrentMonth = selected.slice(0, 7) === today.slice(0, 7)
   const record = state.checkins[selected]
-  const keys = Object.keys(state.checkins)
+  const changed = dialog !== null && (
+    record?.at !== dialog.original?.at ||
+    record?.note !== dialog.original?.note ||
+    record?.minutes !== dialog.original?.minutes
+  )
   const streak = streakOf(state, today)
   const longest = longestStreakOf(state)
-  const monthCount = keys.filter((key) => {
-    const date = parseKey(key)
-    return date.getFullYear() === cursor.year && date.getMonth() === cursor.month
-  }).length
-  const history = [...keys].sort().reverse().slice(0, 10)
-  const now = parseKey(today)
-  const atCurrentMonth = cursor.year === now.getFullYear() && cursor.month === now.getMonth()
+  const count = monthCount(state, selected)
+  const week = weekCount(state, today)
+  const history = Object.keys(state.checkins).sort().reverse().slice(0, 10)
   const readNotes = readOn(state, selected)
   const tasks = state.tasks[today] ?? []
 
+  const selectDay = (key: string) => setHistoryDay(key < today ? key : null)
+
   function shiftMonth(delta: number) {
-    const date = new Date(cursor.year, cursor.month + delta, 1)
-    setCursor({ year: date.getFullYear(), month: date.getMonth() })
+    const lastDay = new Date(year, month + delta + 1, 0).getDate()
+    selectDay(dateKey(new Date(year, month + delta, Math.min(date.getDate(), lastDay))))
+  }
+
+  function openDialog(action: CheckInDialog['action']) {
+    setDialog({ action, day: selected, original: record })
   }
 
   function remove() {
@@ -85,16 +102,20 @@ export function CheckInBoard({ notes }: { notes: CheckInNote[] }) {
     { label: '连续打卡', value: streak },
     { label: '最长连续', value: longest },
     { label: '累计打卡', value: totalCheckIns(state) },
-    { label: '本月打卡', value: monthCount },
+    { label: atCurrentMonth ? '本月打卡' : `${month + 1} 月打卡`, value: count },
   ]
 
   return (
     <div className="space-y-4">
+      <h1 className="sr-only">每日打卡</h1>
       <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-12">
-        <section className="rounded-3xl bg-background-secondary-default p-5 lg:col-span-7">
-          <div className="flex items-center justify-between gap-3">
-            <h2 className="text-title-2-semibold text-text-primary">{monthTitle(cursor.year, cursor.month)}</h2>
+        <section className="rounded-3xl bg-background-secondary-default p-4 sm:p-5 lg:col-span-7">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-title-2-semibold text-text-primary" aria-live="polite">{monthTitle(year, month)}</h2>
             <div className="flex items-center gap-1">
+              <Button variant="ghost" size="small" disabled={selected === today} onClick={() => selectDay(today)}>
+                今天
+              </Button>
               <Button
                 variant="ghost"
                 size="small"
@@ -116,43 +137,38 @@ export function CheckInBoard({ notes }: { notes: CheckInNote[] }) {
           </div>
           <div className="mt-4">
             <MonthCalendar
-              year={cursor.year}
-              month={cursor.month}
+              year={year}
+              month={month}
               checkins={state.checkins}
               selected={selected}
-              onSelect={setSelected}
+              onSelect={selectDay}
               today={today}
             />
           </div>
           <p className="mt-3 text-caption-1-regular text-text-tertiary">
-            本月打卡 {monthCount} 天 · 点日期查看详情，漏掉的日子可以补卡。
+            {month + 1} 月打卡 {count} 天 · 点日期查看详情，漏掉的日子可以补卡。
           </p>
         </section>
 
         <div className="space-y-4 lg:col-span-5">
-          <section className="rounded-3xl bg-background-secondary-default p-5">
-            <p className="text-caption-1-medium text-text-tertiary">{formatFullDay(selected)}</p>
+          <section
+            ref={detailRef}
+            tabIndex={-1}
+            aria-label="打卡详情"
+            className="scroll-mt-3 rounded-3xl bg-background-secondary-default p-5 outline-none focus-visible:ring-2 focus-visible:ring-border-focus-ring"
+          >
+            <p className="text-caption-1-medium text-text-tertiary" aria-live="polite">{formatFullDay(selected)}</p>
             {record ? (
               <>
-                <p className="mt-1 text-title-2-semibold text-text-primary">已打卡 · {record.minutes} 分钟</p>
-                {record.note && <p className="mt-2 text-body-regular text-text-secondary">{record.note}</p>}
-                {readNotes.length > 0 && (
-                  <div className="mt-3 flex flex-wrap gap-1.5">
-                    {readNotes.map((key) => {
-                      const note = notes.find((item) => item.key === key)
-                      return (
-                        <Chip key={key} variant="subtle" color="blue">
-                          {note?.title ?? key}
-                        </Chip>
-                      )
-                    })}
-                  </div>
+                <p className="mt-1 text-title-2-semibold text-text-primary">已打卡 · {formatMinutes(record.minutes)}</p>
+                {record.note && (
+                  <p className="mt-2 text-body-regular whitespace-pre-wrap wrap-anywhere text-text-secondary">{record.note}</p>
                 )}
                 <div className="mt-4 flex items-center gap-2">
-                  <Button variant="secondary" size="small" leadingIcon={RiEditLine} onClick={() => setModalOpen(true)}>
+                  <Button variant="secondary" size="small" leadingIcon={RiEditLine} onClick={() => openDialog('edit')}>
                     编辑
                   </Button>
-                  <Button variant="ghost" size="small" leadingIcon={RiDeleteBinLine} onClick={() => setConfirmOpen(true)}>
+                  <Button variant="ghost" size="small" leadingIcon={RiDeleteBinLine} onClick={() => openDialog('delete')}>
                     删除
                   </Button>
                 </div>
@@ -165,10 +181,32 @@ export function CheckInBoard({ notes }: { notes: CheckInNote[] }) {
                 <p className="mt-1 text-body-regular text-text-secondary">
                   {selected === today ? '读了一篇？记一笔，连续天数会接着算。' : '可以补卡，补上之后连续天数会重新计算。'}
                 </p>
-                <Button className="mt-4" leadingIcon={RiCalendarCheckLine} onClick={() => setModalOpen(true)}>
+                <Button className="mt-4" leadingIcon={RiCalendarCheckLine} onClick={() => openDialog('edit')}>
                   {selected === today ? '今日打卡' : '补打卡'}
                 </Button>
               </>
+            )}
+            {readNotes.length > 0 && (
+              <div className="mt-4 border-t border-separator-border pt-3">
+                <p className="text-caption-1-medium text-text-tertiary">当天已读</p>
+                <div className="mt-2 flex flex-wrap gap-1.5">
+                  {readNotes.map((key) => {
+                    const note = notes.find((item) => item.key === key)
+                    return (
+                      <Chip key={key} variant="subtle" color="blue" className="max-w-full whitespace-normal wrap-anywhere">
+                        {note ? (
+                          <a
+                            href={note.href}
+                            className="rounded-md outline-none hover:underline focus-visible:ring-2 focus-visible:ring-border-focus-ring"
+                          >
+                            {note.title}
+                          </a>
+                        ) : key}
+                      </Chip>
+                    )
+                  })}
+                </div>
+              </div>
             )}
           </section>
 
@@ -184,6 +222,13 @@ export function CheckInBoard({ notes }: { notes: CheckInNote[] }) {
                 </div>
               ))}
             </dl>
+            <ProgressBar
+              className="mt-4"
+              label="本周目标"
+              value={Math.min(week, state.goal)}
+              maxValue={state.goal}
+              valueLabel={`${week} / ${state.goal} 天`}
+            />
             <div className="mt-4">
               <p className="flex items-center gap-1.5 text-caption-1-semibold text-text-tertiary">
                 <RiTrophyLine className="size-4" aria-hidden />
@@ -222,17 +267,19 @@ export function CheckInBoard({ notes }: { notes: CheckInNote[] }) {
                   <button
                     type="button"
                     onClick={() => {
-                      const date = parseKey(key)
-                      setCursor({ year: date.getFullYear(), month: date.getMonth() })
-                      setSelected(key)
+                      selectDay(key)
+                      detailRef.current?.focus({ preventScroll: true })
+                      detailRef.current?.scrollIntoView({ block: 'nearest' })
                     }}
                     className="flex w-full flex-col gap-1.5 rounded-2xl bg-background-inner-default p-3.5 text-start transition-colors outline-none hover:bg-background-tertiary-default focus-visible:ring-2 focus-visible:ring-border-focus-ring"
                   >
-                    <span className="flex w-full items-center justify-between gap-3">
-                      <span className="text-body-medium text-text-primary">{formatDay(key)}</span>
+                    <span className="flex w-full flex-wrap items-center justify-between gap-2">
+                      <span className="text-body-medium text-text-primary">{formatFullDay(key)}</span>
                       <span className="text-caption-1-medium text-text-tertiary">{formatMinutes(item.minutes)}</span>
                     </span>
-                    {item.note && <span className="text-body-regular text-text-secondary">{item.note}</span>}
+                    {item.note && (
+                      <span className="text-body-regular whitespace-pre-wrap wrap-anywhere text-text-secondary">{item.note}</span>
+                    )}
                   </button>
                 </li>
               )
@@ -280,7 +327,12 @@ export function CheckInBoard({ notes }: { notes: CheckInNote[] }) {
                 key={task.id}
                 className="flex items-center justify-between gap-2 rounded-2lg px-1 py-1 hover:bg-background-secondary-hover"
               >
-                <Checkbox size="sm" isSelected={task.done} onChange={() => toggleTask(task.id, today)} className="min-w-0">
+                <Checkbox
+                  size="sm"
+                  isSelected={task.done}
+                  onChange={() => toggleTask(task.id, today)}
+                  className="min-w-0 wrap-anywhere"
+                >
                   <span className={cx('text-body-regular', task.done ? 'text-text-tertiary line-through' : 'text-text-primary')}>
                     {task.text}
                   </span>
@@ -301,12 +353,21 @@ export function CheckInBoard({ notes }: { notes: CheckInNote[] }) {
         )}
       </section>
 
-      <CheckInModal isOpen={modalOpen} onOpenChange={setModalOpen} dateKey={selected} notes={notes} />
+      <CheckInModal
+        isOpen={dialog?.action === 'edit'}
+        onOpenChange={() => setDialog(null)}
+        dateKey={selected}
+        today={today}
+        original={dialog?.original}
+        changed={changed}
+        notes={notes}
+      />
       <AlertDialog
-        isOpen={confirmOpen}
-        onOpenChange={setConfirmOpen}
-        title="删除这一天的打卡记录？"
-        description="删除后连续天数会重新计算，这个操作无法撤销。"
+        isOpen={dialog?.action === 'delete'}
+        onOpenChange={() => setDialog(null)}
+        title={`删除 ${selected} 的打卡记录？`}
+        description={changed ? '记录已在其他页面更改，请取消后核对。' : '删除后连续天数会重新计算，这个操作无法撤销。'}
+        isConfirmDisabled={changed}
         confirmLabel="删除"
         cancelLabel="取消"
         onConfirm={remove}

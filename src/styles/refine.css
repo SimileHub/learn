@@ -8,29 +8,37 @@
 
 :root {
   /* ---- 表面：页面 / 卡片 / 内嵌 ---- */
-  --color-background-full: #f6f6f7;
+  --color-background-full: #f5f7fb;
+  --color-text-primary: #182338;
+  --color-text-secondary: #4c5c73;
+  --color-text-tertiary: #65738a;
+  --color-foreground-icon-secondary: #586a84;
+  --color-foreground-icon-tertiary: #7989a0;
+  --color-study-sky: #dcecff;
+  --color-study-ridge: #77a7ef;
+  --color-study-flight: #5586d0;
   --color-background-primary-default: #ffffff;
   --color-background-primary-hover: #f3f3f5;
   --color-background-primary-active: #eaeaee;
   --color-background-secondary-default: #ffffff;
   --color-background-secondary-hover: #f3f3f5;
-  --color-background-inner-default: #f6f6f7;
-  --color-background-tertiary-default: #efeff1;
-  --color-background-tertiary-hover: #e5e5e9;
+  --color-background-inner-default: #f5f7fb;
+  --color-background-tertiary-default: #eef2f8;
+  --color-background-tertiary-hover: #e5ebf5;
 
   /* ---- 描边 ---- */
-  --color-separator-border: #e9e9ec;
+  --color-separator-border: #e4e9f1;
   --color-border-button-default: #e4e4e8;
   --color-border-button-hover: #d3d3d9;
   --color-border-button-active: #c4c4cc;
 
   /* ---- 落在白卡上的小控件 ---- */
-  --color-stat-card-icon-background: #efeff1;
-  --color-kbd-background: #e9e9ec;
-  --color-segmented-control-background: #efeff1;
-  --color-theme-toggle-sidebar-background: #efeff1;
-  --color-badge-neutral-background: #efeff1;
-  --color-chart-track: #e9e9ec;
+  --color-stat-card-icon-background: #eef2f8;
+  --color-kbd-background: #e4e9f1;
+  --color-segmented-control-background: #eef2f8;
+  --color-theme-toggle-sidebar-background: #eef2f8;
+  --color-badge-neutral-background: #eef2f8;
+  --color-chart-track: #e4e9f1;
 
   /* 代码区底色：浅色不再用 Shiki 内联写的纯白，落到第三层表面（比页面深一档，肉眼可见）
    * 头部再深一档，浅色 / 深色下都是「头部比正文深」。 */
@@ -40,7 +48,7 @@
   /* ghost 按钮：去掉浅蓝底，改成透明 + 灰阶悬停，和单色体系一致 */
   --color-button-ghost-background: transparent;
   --color-button-ghost-hover: #f3f3f5;
-  --color-button-ghost-active: #efeff1;
+  --color-button-ghost-active: #eef2f8;
   --color-button-ghost-disabled: transparent;
   --color-button-ghost-foreground: var(--color-text-secondary);
   --color-button-ghost-disabled-foreground: var(--color-text-tertiary);
@@ -56,35 +64,43 @@
 }
 
 .dark {
-  --color-background-full: #0b0b0c;
+  --color-background-full: #0e131d;
+  --color-text-primary: #ecf1f9;
+  --color-text-secondary: #bcc8db;
+  --color-text-tertiary: #94a4bc;
+  --color-foreground-icon-secondary: #aab9d0;
+  --color-foreground-icon-tertiary: #8496b0;
+  --color-study-sky: #1c3357;
+  --color-study-ridge: #355f99;
+  --color-study-flight: #8bb8fa;
   --color-background-primary-default: #1b1b1e;
   --color-background-primary-hover: #232327;
   --color-background-primary-active: #1b1b1e;
-  --color-background-secondary-default: #141416;
-  --color-background-secondary-hover: #1c1c1f;
-  --color-background-inner-default: #0f0f11;
-  --color-background-tertiary-default: #1f1f23;
-  --color-background-tertiary-hover: #28282d;
+  --color-background-secondary-default: #171f2c;
+  --color-background-secondary-hover: #202b3b;
+  --color-background-inner-default: #111925;
+  --color-background-tertiary-default: #243043;
+  --color-background-tertiary-hover: #2c3950;
 
-  --color-separator-border: #242428;
+  --color-separator-border: #283446;
   --color-border-button-default: #2b2b30;
   --color-border-button-hover: #3a3a41;
   --color-border-button-active: #333338;
 
-  --color-stat-card-icon-background: #1f1f23;
+  --color-stat-card-icon-background: #243043;
   --color-kbd-background: #26262b;
-  --color-segmented-control-background: #0f0f11;
-  --color-theme-toggle-sidebar-background: #1f1f23;
-  --color-badge-neutral-background: #1f1f23;
-  --color-chart-track: #242428;
+  --color-segmented-control-background: #111925;
+  --color-theme-toggle-sidebar-background: #243043;
+  --color-badge-neutral-background: #243043;
+  --color-chart-track: #283446;
 
   /* 与 Shiki github-dark 的底色一致，未高亮的代码块也用它 */
   --color-note-code-background: #24292e;
   --color-note-code-head-background: var(--color-background-tertiary-default);
 
   --color-button-ghost-background: transparent;
-  --color-button-ghost-hover: #1c1c1f;
-  --color-button-ghost-active: #1f1f23;
+  --color-button-ghost-hover: #202b3b;
+  --color-button-ghost-active: #243043;
   --color-button-ghost-disabled: transparent;
   --color-button-ghost-foreground: var(--color-text-secondary);
   --color-button-ghost-disabled-foreground: var(--color-text-tertiary);

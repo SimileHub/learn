@@ -20,6 +20,11 @@ html[data-font-size='lg'] .note-prose {
   margin-top: 1rem;
 }
 
+/* 页头和目录所在的网格已有行距，正文首项不再叠加标题间距。 */
+.note-prose > :first-child {
+  margin-top: 0;
+}
+
 /* ---------- 标题 ---------- */
 .note-prose h2 {
   margin-top: 2.5rem;
@@ -231,6 +236,17 @@ html[data-font-size='lg'] .note-prose {
   font-size: 1.12em;
 }
 
+/* 行内公式在运算符处照常断行，过宽的不可拆分片段单独滚动。留出上下标的空间。 */
+@media (width < 40rem) {
+  .note-prose :not(.katex-display) > .katex .katex-html > .katex-base {
+    max-width: 100%;
+    padding-block: 0.15em;
+    padding-inline-end: 0.15em;
+    vertical-align: middle;
+    overflow-x: auto;
+  }
+}
+
 /* 独占一行的展示公式：给一块浅色底，和正文区分开；长公式可横向滚动。 */
 .note-prose .math-block {
   margin: 1.25rem 0;
@@ -242,9 +258,18 @@ html[data-font-size='lg'] .note-prose {
 }
 
 /* ---------- 表格 ---------- */
+.note-prose .note-table-scroll {
+  margin: 1.25rem 0;
+  overflow-x: auto;
+}
+
+.note-prose .note-table-scroll:focus-visible {
+  outline: 2px solid var(--color-border-focus-ring);
+  outline-offset: 2px;
+}
+
 .note-prose table {
   width: 100%;
-  margin: 1.25rem 0;
   border-collapse: collapse;
   font-size: 0.9375rem;
 }

@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ComponentType, type ReactNode, type SVGProps } from 'react'
+import { useEffect, useRef, useState, type ComponentType, type ReactNode, type SVGProps } from 'react'
 import {
   RiCalendarCheckLine,
   RiCheckboxCircleFill,
@@ -43,6 +43,14 @@ const ROW =
 
 const SELECTED = 'bg-background-tertiary-default text-text-primary'
 const IDLE = 'text-text-secondary hover:bg-background-secondary-hover'
+
+export function SearchShortcut() {
+  const [label, setLabel] = useState('Ctrl K')
+  useEffect(() => {
+    if (/Mac|iPhone|iPad/.test(navigator.platform)) setLabel('⌘K')
+  }, [])
+  return <Kbd>{label}</Kbd>
+}
 
 type IconComponent = ComponentType<{
   className?: string
@@ -176,18 +184,19 @@ export function NotesSidebar({
     >
       <div className="flex min-h-0 flex-1 flex-col px-2 pt-2">
         <a href={`${base}/`} onClick={onNavigate} className={cx('flex items-center gap-2.5 p-2', ROW)}>
-          <span className="flex size-8 shrink-0 items-center justify-center rounded-2lg bg-linear-to-b from-accent-500 to-accent-600 text-white shadow-xs">
-            <Logo className="size-4" />
+          <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-linear-to-b from-accent-500 to-accent-600 text-white shadow-xs">
+            <Logo className="size-6" />
           </span>
           <span className="min-w-0">
             <span className="block truncate text-title-3-semibold text-text-primary">Learn</span>
-            <span className="block truncate text-caption-2-regular text-text-tertiary">笔记</span>
+            <span className="block truncate text-caption-2-regular text-text-tertiary">学习笔记</span>
           </span>
         </a>
 
         <a
           href={`${base}/search/`}
           onClick={onNavigate}
+          aria-current={activePage === 'search' ? 'page' : undefined}
           className={cx(
             'mt-2 flex h-9 w-full items-center gap-2 rounded-full bg-background-tertiary-default px-3 text-body-regular text-text-tertiary',
             'hover:bg-background-tertiary-hover',
@@ -196,7 +205,7 @@ export function NotesSidebar({
         >
           <RiSearchLine className="size-4 shrink-0" aria-hidden />
           <span className="flex-1 text-start">搜索</span>
-          <Kbd>⌘K</Kbd>
+          <SearchShortcut />
         </a>
 
         <div ref={scrollRef} className="relative mt-2 min-h-0 flex-1 overflow-y-auto px-px pt-1 pb-2">

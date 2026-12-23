@@ -1,45 +1,135 @@
 ---
 import BaseLayout from '@/layouts/BaseLayout.astro'
+import { ButtonLink } from '@/components/base/buttons/button'
+import { categoryMeta } from '@/data/categories'
+import { categoryIds, notes } from '@/lib/notes'
 
 const base = import.meta.env.BASE_URL.replace(/\/$/, '')
+const bundlePath = `${base}/pagefind/`
 ---
 
 <BaseLayout
   title="搜索 · Learn"
   description="在全部笔记中搜索。"
   barTitle="搜索"
-  barSub="Pagefind 全文搜索"
+  barSub={`共 ${notes.length} 篇笔记`}
   activePage="search"
 >
   <Fragment slot="head">
-    <link rel="stylesheet" href={`${base}/pagefind/pagefind-ui.css`} />
+    <link rel="stylesheet" href={`${bundlePath}pagefind-component-ui.css`} />
   </Fragment>
 
-  <div class="space-y-4">
-    <section class="rounded-3xl bg-background-secondary-default p-6 sm:p-8">
-      <div class="relative">
-        <h1 class="text-display-4-semibold text-text-primary">搜索</h1>
-        <p class="mt-2 max-w-xl text-body-regular text-text-secondary">
-          输入关键词，结果来自构建时生成的 Pagefind 索引。
-        </p>
+  <section class="rounded-3xl bg-background-secondary-default p-5 sm:p-8" data-pagefind-ignore>
+    <h1 class="text-display-4-semibold text-text-primary">搜索笔记</h1>
+    <noscript><p class="mt-4 text-body-regular text-text-secondary">请启用 JavaScript 使用全文搜索，或按分类浏览。</p></noscript>
+    <p id="search-status" role="status" class="mt-4 text-body-regular text-text-secondary" hidden></p>
+    <div id="search" class="mt-4" hidden>
+      <pagefind-config bundle-path={bundlePath} base-url={`${base}/`} lang="zh"></pagefind-config>
+      <pagefind-input placeholder="搜索标题、正文或代码"></pagefind-input>
+      <div class="my-3 flex items-center justify-between gap-3">
+        <pagefind-summary default-message="输入关键词即可搜索"></pagefind-summary>
+        <div class="hidden shrink-0 sm:block">
+          <pagefind-keyboard-hints></pagefind-keyboard-hints>
+        </div>
       </div>
-    </section>
+      <pagefind-results></pagefind-results>
+    </div>
+    <nav id="search-categories" aria-label="按分类浏览" class="mt-4 flex flex-wrap items-center gap-2">
+      <span class="me-1 text-body-2-regular text-text-secondary">按分类浏览</span>
+      {categoryIds.map((id) => (
+        <ButtonLink href={`${base}/notes/${id}/`} variant="secondary" size="small">
+          {categoryMeta(id).title}
+        </ButtonLink>
+      ))}
+    </nav>
+  </section>
 
-    <section class="rounded-3xl bg-background-secondary-default p-5 sm:p-6">
-      <div id="search" data-pagefind-ignore></div>
-    </section>
-  </div>
+  <script is:inline defer src={`${bundlePath}pagefind-component-ui.js`}></script>
+  <script is:inline>
+    document.addEventListener('DOMContentLoaded', async () => {
+      const search = document.getElementById('search')
+      const status = document.getElementById('search-status')
+      const categories = document.getElementById('search-categories')
+      function unavailable() {
+        search.hidden = true
+        categories.hidden = false
+        status.textContent = '全文搜索暂时不可用，请刷新重试或按分类浏览。'
+        status.hidden = false
+      }
 
-  <script is:inline src={`${base}/pagefind/pagefind-ui.js`}></script>
-  <script is:inline define:vars={{ base }}>
-    window.addEventListener('DOMContentLoaded', () => {
-      if (window.PagefindUI) {
-        new window.PagefindUI({
-          element: '#search',
-          showSubResults: true,
-          bundlePath: base + '/pagefind/',
-        })
+      const instance = window.PagefindComponents?.getInstanceManager().getInstance()
+      if (!instance) return unavailable()
+      search.addEventListener('pagefind-error', unavailable)
+      status.textContent = '正在加载搜索索引…'
+      status.hidden = false
+      try {
+        await instance.triggerLoad()
+      } catch {
+        return unavailable()
+      }
+      if (search.querySelector('.pf-error')) return
+      status.hidden = true
+      search.hidden = false
+
+      // 只更新当前历史记录。打开结果后返回，或直接分享地址，都能还原关键词。
+      instance.on('search', (term) => {
+        const url = new URL(location.href)
+        if (term) url.searchParams.set('q', term)
+        else url.searchParams.delete('q')
+        history.replaceState(history.state, '', url)
+      })
+      instance.on('results', ({ results }) => {
+        categories.hidden = results.length > 0
+      })
+      const query = new URLSearchParams(location.search).get('q')
+      if (query) instance.triggerSearch(query)
+      if (document.activeElement === document.body && matchMedia('(pointer: fine)').matches) {
+        search.querySelector('pagefind-input').focus()
       }
     })
   </script>
 </BaseLayout>
+
+<style>
+  #search {
+    --pf-font: var(--font-sans);
+    --pf-text: var(--color-text-primary);
+    --pf-text-secondary: var(--color-text-secondary);
+    --pf-text-muted: var(--color-text-secondary);
+    --pf-background: var(--color-background-secondary-default);
+    --pf-border: var(--color-border-button-default);
+    --pf-border-focus: var(--color-border-button-hover);
+    --pf-outline-focus: var(--color-border-focus-ring);
+    --pf-hover: var(--color-background-secondary-hover);
+    --pf-skeleton: var(--color-background-tertiary-default);
+    --pf-skeleton-shine: var(--color-background-inner-default);
+    --pf-mark: var(--color-status-blue-text);
+    --pf-shadow-sm: var(--shadow-sm);
+    --pf-input-height: 2.75rem;
+    --pf-summary-font-size: var(--text-body-2-regular);
+    --pf-result-title-font-size: var(--text-body-regular);
+    --pf-result-excerpt-font-size: var(--text-body-2-regular);
+    --pf-border-radius: var(--radius-xl);
+    --pf-results-gap: 1rem;
+  }
+
+  /* Pagefind 会把读屏提示追加在 body 最后，固定在视口内以免撑高文档。 */
+  :global([data-pf-sr-hidden][aria-live]) {
+    top: 0;
+  }
+
+  /* Pagefind 自带高优先级的单行省略规则，窄屏上可能看不到命中词。 */
+  #search :global(.pf-input) {
+    padding-inline-end: 3rem !important;
+  }
+
+  #search :global(pagefind-summary),
+  #search :global(pagefind-results) {
+    overflow-wrap: anywhere;
+  }
+
+  #search :global(.pf-result-excerpt),
+  #search :global(.pf-heading-excerpt) {
+    white-space: normal !important;
+  }
+</style>

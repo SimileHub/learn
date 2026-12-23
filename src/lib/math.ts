@@ -139,10 +139,6 @@ export function normalizeLatex(raw: string): string {
   t = t.replace(/\bmax\b/g, '\\max ')
   t = t.replace(/\bmin\b/g, '\\min ')
   t = t.replace(/\bgcd\b/g, '\\gcd ')
-  t = t.replace(/\blcm\b/g, '\\operatorname{lcm}')
-  t = t.replace(/\bmex\b/g, '\\operatorname{mex}')
-  t = t.replace(/\bsg\b/g, '\\operatorname{sg}')
-  t = t.replace(/\bINF\b/g, '\\mathrm{INF}')
 
   // Unicode 运算符与希腊字母
   t = t.replace(
@@ -180,6 +176,10 @@ export function normalizeLatex(raw: string): string {
   }
   t = out
 
+  // 先处理笔记里的集合花括号，再生成带参数的 LaTeX 命令，避免把参数误排成集合。
+  t = t.replace(/\b(lcm|mex|sg)\b/g, '\\operatorname{$1}')
+  t = t.replace(/\bINF\b/g, '\\mathrm{INF}')
+
   // 剩余的运算符
   t = t.replace(/!=/g, '\\ne ')
   t = t.replace(/<=/g, '\\le ')
@@ -208,11 +208,13 @@ function canRender(latex: string, displayMode: boolean): boolean {
 }
 
 function renderMath(latex: string, displayMode: boolean): string {
-  return katex.renderToString(latex, {
+  const html = katex.renderToString(latex, {
     displayMode,
     throwOnError: false,
     strict: 'ignore',
   })
+  // 保留读屏用的 MathML 和原始 LaTeX。搜索摘要只收录可见公式，避免同一公式重复三次。
+  return html.replace('<span class="katex-mathml">', '<span class="katex-mathml" data-pagefind-ignore>')
 }
 
 /** 一整行只有反引号公式（允许末尾有标点）时，返回展示公式的 LaTeX。 */

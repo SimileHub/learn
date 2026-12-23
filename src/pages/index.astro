@@ -17,7 +17,7 @@ const groups = categoryIds.map((id, index) => ({
   latest: notesOf(id).slice(0, 3),
 }))
 
-/** 阅读顺序：分类顺序 → 分类内的 order。「今天」卡片的当前笔记按这个顺序挑第一篇没读的。 */
+/** 「今日学习」按分类和分类内的 order 挑选第一篇未读笔记。 */
 const readingOrder: HomeNote[] = groups.flatMap((group) =>
   notesOf(group.id).map((note) => ({
     key: `${note.category}/${note.slug}`,
@@ -36,7 +36,7 @@ const recent = recentNotes(5)
 <BaseLayout
   title="Learn 笔记"
   description="按文件夹组织的技术笔记，新增 Markdown 文件即可多一页。"
-  barTitle="笔记"
+  barTitle="学习看板"
   activePage="home"
 >
   <div class="space-y-8">
@@ -47,7 +47,7 @@ const recent = recentNotes(5)
         <h2 class="text-title-1-semibold text-text-primary">分类</h2>
         <span class="text-caption-1-regular text-text-tertiary">{groups.length} 个 · 共 {notes.length} 篇</span>
       </div>
-      <div class="mt-3 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+      <div class:list={['mt-3 grid grid-cols-[minmax(0,1fr)] gap-4 sm:grid-cols-2', groups.length > 2 && 'xl:grid-cols-3']}>
         {groups.map((group) => (
           <a
             href={`${base}/notes/${group.id}/`}

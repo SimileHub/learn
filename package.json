@@ -5,6 +5,9 @@
   "private": true,
   "scripts": {
     "dev": "astro dev",
+    "typecheck": "astro sync && tsc --noEmit",
+    "test": "node --test",
+    "check": "npm run typecheck && npm test && npm run build && npm run audit",
     "build": "astro build && pagefind --site dist --force-language zh",
     "audit": "node scripts/audit-notes.mjs",
     "preview": "astro preview"

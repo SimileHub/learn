@@ -6,7 +6,7 @@ import { Input } from '@/components/base/input/input'
 import { Modal, ModalBody, ModalFooter, ModalHeader } from '@/components/base/modal/modal'
 import { Textarea } from '@/components/base/textarea/textarea'
 import { toast } from '@/components/base/toast/toast'
-import { checkIn, formatDay, getStudyState, readOn, streakOf, todayKey, useStudy } from '@/lib/study'
+import { checkIn, formatFullDay, getStudyState, readOn, streakOf, todayKey, useStudy, type CheckInRecord } from '@/lib/study'
 
 export interface CheckInNote {
   key: string
@@ -19,32 +19,38 @@ export function CheckInModal({
   isOpen,
   onOpenChange,
   dateKey,
+  today,
+  original,
+  changed,
   notes,
 }: {
   isOpen: boolean
   onOpenChange: (open: boolean) => void
   dateKey: string
+  today: string
+  original?: CheckInRecord
+  changed: boolean
   notes: CheckInNote[]
 }) {
   const state = useStudy()
-  const isToday = dateKey === todayKey()
+  const isToday = dateKey === today
   const read = readOn(state, dateKey)
-  const [minutes, setMinutes] = useState('30')
+  const [minutes, setMinutes] = useState('')
   const [note, setNote] = useState('')
+  const invalid = !/^\d*$/.test(minutes) || Number(minutes) > 600
 
+  // 使用弹窗打开时的快照，其他标签页修改学习进度时保留本地草稿。
   useEffect(() => {
     if (!isOpen) return
-    const record = state.checkins[dateKey]
-    setMinutes(String(record?.minutes || 30))
-    setNote(record?.note ?? '')
-  }, [isOpen, dateKey, state])
+    setMinutes(original?.minutes ? String(original.minutes) : '')
+    setNote(original?.note ?? '')
+  }, [isOpen, original])
 
   function save(close: () => void) {
-    const value = Math.max(1, Math.min(600, Math.round(Number(minutes)) || 0))
-    const existed = Boolean(state.checkins[dateKey])
-    checkIn({ note: note.trim(), minutes: value }, dateKey)
+    if (invalid || changed) return
+    checkIn({ note: note.trim(), minutes: Number(minutes) }, dateKey)
     const streak = streakOf(getStudyState(), todayKey())
-    toast.success(existed ? '打卡记录已更新' : isToday ? '打卡成功' : '补卡成功', {
+    toast.success(original ? '打卡记录已更新' : isToday ? '打卡成功' : '补卡成功', {
       description: `连续打卡 ${streak} 天`,
     })
     close()
@@ -55,9 +61,10 @@ export function CheckInModal({
       {({ close }) => (
         <>
           <ModalHeader
-            title={isToday ? '今日打卡' : `补打卡 · ${formatDay(dateKey)}`}
-            description="记下今天读了什么，连续天数会自动更新。"
+            title={original ? '编辑打卡记录' : isToday ? '今日打卡' : '补打卡'}
+            description={formatFullDay(dateKey)}
             icon={RiCalendarCheckLine}
+            closeLabel="关闭"
           />
           <ModalBody className="space-y-4">
             <div>
@@ -65,7 +72,7 @@ export function CheckInModal({
               {read.length ? (
                 <div className="mt-2 flex flex-wrap gap-1.5">
                   {read.map((key) => (
-                    <Chip key={key} variant="subtle" color="blue">
+                    <Chip key={key} variant="subtle" color="blue" className="max-w-full whitespace-normal wrap-anywhere">
                       {notes.find((item) => item.key === key)?.title ?? key}
                     </Chip>
                   ))}
@@ -76,15 +83,16 @@ export function CheckInModal({
             </div>
             <Input
               label="学习时长（分钟）"
-              type="number"
               inputMode="numeric"
               value={minutes}
-              onChange={(value) => setMinutes(value)}
-              hint="按实际情况填，不用精确。"
+              onChange={setMinutes}
+              isInvalid={invalid}
+              errorMessage="请输入 0 到 600 之间的整数。"
+              hint="可留空或填 0，表示未记时长。"
             />
             <Textarea
-              label="今日收获"
-              placeholder="今天弄懂的一个概念，或踩到的一个坑…"
+              label="学习收获"
+              placeholder="弄懂的一个概念，或踩到的一个坑…"
               rows={3}
               autoResize
               maxRows={6}
@@ -93,12 +101,19 @@ export function CheckInModal({
               value={note}
               onChange={(value) => setNote(value)}
             />
+            {changed && (
+              <p role="alert" className="text-body-regular text-text-error-primary">
+                这条记录已在其他页面更改。请先复制草稿，再关闭并重新打开记录。
+              </p>
+            )}
           </ModalBody>
           <ModalFooter>
             <Button variant="secondary" onClick={close}>
               取消
             </Button>
-            <Button onClick={() => save(close)}>确认打卡</Button>
+            <Button disabled={invalid || changed} onClick={() => save(close)}>
+              {original ? '保存修改' : '确认打卡'}
+            </Button>
           </ModalFooter>
         </>
       )}

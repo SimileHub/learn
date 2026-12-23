@@ -1,4 +1,4 @@
-import type { CSSProperties } from 'react'
+import { memo, useEffect, useRef, type CSSProperties } from 'react'
 import { cx } from '@/utils/cx'
 import { formatDay, formatMinutes, shiftKey, tierOf, weekStartKey, type StudyState } from '@/lib/study'
 
@@ -6,11 +6,15 @@ const WEEKDAYS = ['一', '二', '三', '四', '五', '六', '日']
 /** 只标一、三、五、日四行，其余留空，格子更干净。 */
 const LABEL_ROWS = [0, 2, 4, 6]
 
+export function heatmapStart(today: string, weeks: number): string {
+  return shiftKey(weekStartKey(today), -(weeks - 1) * 7)
+}
+
 /**
  * 打卡热力图：每列一周（周一起始），颜色越深代表当天学得越久。
  * `cell` / `gap` 是格子的边长与间距，用来让一整年（52 周）刚好撑满卡片。
  */
-export function Heatmap({
+export const Heatmap = memo(function Heatmap({
   state,
   today,
   weeks,
@@ -23,11 +27,17 @@ export function Heatmap({
   cell?: string
   gap?: string
 }) {
-  const start = shiftKey(weekStartKey(today), -(weeks - 1) * 7)
+  const wrap = useRef<HTMLDivElement>(null)
+  const start = heatmapStart(today, weeks)
   const cells = Array.from({ length: weeks * 7 }, (_, index) => shiftKey(start, index))
+  useEffect(() => {
+    // 窄屏先显示最近几周，保留向前翻看的能力。
+    const el = wrap.current
+    if (el) el.scrollLeft = el.scrollWidth
+  }, [today, weeks])
 
   return (
-    <div className="checkin-heatmap-wrap" style={{ '--cell': cell, '--gap': gap } as CSSProperties}>
+    <div ref={wrap} className="checkin-heatmap-wrap" style={{ '--cell': cell, '--gap': gap } as CSSProperties}>
       <div className="checkin-heatmap-labels" aria-hidden>
         {WEEKDAYS.map((day, row) => (
           <span key={day} className="flex items-center text-caption-2-regular text-text-tertiary">
@@ -52,7 +62,7 @@ export function Heatmap({
       </div>
     </div>
   )
-}
+})
 
 const TIERS = [0, 1, 2, 3, 4, 5]
 

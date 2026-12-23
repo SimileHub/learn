@@ -1,18 +1,14 @@
-// 正文渲染体检：扫描 dist/notes/**/index.html，报告排版与渲染问题。
+// 核对 Markdown 源文件、文章路由、Pagefind 中文索引与正文渲染。
 // 用法：npm run build && npm run audit
-// 只读 dist/，不修改任何文件；退出码 0 表示没有「必须修」的问题。
-import { readFileSync, readdirSync, statSync } from 'node:fs'
-import { join, relative } from 'node:path'
+// 只读 content/ 和 dist/，退出码 0 表示没有「必须修」的问题。
+import { globSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import matter from 'gray-matter'
 
 const DIST = 'dist/notes'
 
-function walk(dir, out = []) {
-  for (const entry of readdirSync(dir)) {
-    const full = join(dir, entry)
-    if (statSync(full).isDirectory()) walk(full, out)
-    else if (entry === 'index.html') out.push(full)
-  }
-  return out
+function listFiles(cwd, pattern) {
+  return globSync(pattern, { cwd }).map((file) => file.replaceAll('\\', '/')).sort()
 }
 
 const decode = (s) =>
@@ -35,9 +31,13 @@ const plainText = (html) =>
       .replace(/<style[\s\S]*?<\/style>/g, ''),
   )
 
-const files = walk(DIST).sort()
+const sources = listFiles('content', '**/*.md')
+// 一级目录的 index.html 为分类页，不计入文章。
+const files = listFiles(DIST, '*/*/**/index.html')
 const totals = {
+  sources: sources.length,
   pages: 0,
+  indexedZh: 0,
   katexError: 0,
   displayMath: 0,
   inlineMath: 0,
@@ -59,16 +59,48 @@ const totals = {
 const blocking = []
 const review = []
 
+// 与 notes.ts 的路由规则一致，包含根目录下的笔记与 frontmatter 的 slug 覆盖。
+const expected = new Map()
+if (!sources.length) blocking.push({ page: 'content/', items: ['没有找到 Markdown 笔记'] })
+for (const file of sources) {
+  const { data } = matter(readFileSync(join('content', file), 'utf8'))
+  const parts = file.split('/')
+  const name = parts.pop().slice(0, -3)
+  const page = (parts[0] || 'uncategorized') + '/' + (data.slug ?? name)
+  const items = []
+  if (!String(data.title ?? '').trim()) items.push('缺少标题 title')
+  if (parts.length > 1) items.push('分类只支持一级目录')
+  else if (expected.has(page)) items.push('同分类 slug 重复，与 ' + expected.get(page) + ' 冲突')
+  else expected.set(page, file)
+  if (items.length) blocking.push({ page: file, items })
+}
+
+const entry = 'dist/pagefind/pagefind-entry.json'
+try {
+  const count = JSON.parse(readFileSync(entry, 'utf8')).languages?.zh?.page_count
+  totals.indexedZh = count ?? 0
+  if (count !== sources.length) {
+    blocking.push({ page: entry, items: ['中文索引篇数与 Markdown 文件数不符'] })
+  }
+} catch {
+  blocking.push({ page: entry, items: ['无法读取搜索索引，请先运行 npm run build'] })
+}
+
 for (const file of files) {
-  const html = readFileSync(file, 'utf8')
-  const start = html.indexOf('class="note-prose"')
-  if (start < 0) continue
-  const end = html.indexOf('<footer', start)
-  const body = html.slice(start, end < 0 ? html.length : end)
-  const page = relative(DIST, file).replace(/\\/g, '/').replace(/\/index\.html$/, '')
+  const html = readFileSync(join(DIST, file), 'utf8')
+  const page = file.slice(0, -'/index.html'.length)
   totals.pages += 1
   const pageBlocking = []
   const pageReview = []
+  if (!expected.delete(page)) pageBlocking.push('构建出的文章没有对应的 Markdown 源文件')
+  if (!/<article\b[^>]*\sdata-pagefind-body[\s=>]/.test(html)) {
+    pageBlocking.push('文章缺少 data-pagefind-body 搜索索引标记')
+  }
+  const prose = /<div\b[^>]*\bclass="[^"]*\bnote-prose\b[^"]*"[^>]*>/.exec(html)
+  const start = prose ? prose.index + prose[0].length : -1
+  const end = html.indexOf('<footer', start)
+  const body = start < 0 ? '' : html.slice(start, end < 0 ? html.length : end).trim()
+  if (!body || body.startsWith('</div>')) pageBlocking.push('文章缺少正文或正文为空')
 
   // 1. KaTeX 报错
   const katexErrors = (body.match(/katex-error/g) ?? []).length
@@ -78,8 +110,9 @@ for (const file of files) {
   }
 
   // 2. 公式统计
-  totals.displayMath += (body.match(/class="math-block"/g) ?? []).length
-  totals.inlineMath += (body.match(/class="katex"/g) ?? []).length
+  const display = (body.match(/class="katex-display"/g) ?? []).length
+  totals.displayMath += display
+  totals.inlineMath += (body.match(/class="katex"/g) ?? []).length - display
 
   // 3. 代码块
   const pres = [...body.matchAll(/<pre[^>]*>([\s\S]*?)<\/pre>/g)]
@@ -181,6 +214,10 @@ for (const file of files) {
 
   if (pageBlocking.length) blocking.push({ page, items: pageBlocking })
   if (pageReview.length) review.push({ page, items: pageReview })
+}
+
+for (const [page, file] of expected) {
+  blocking.push({ page: file, items: ['未生成文章 ' + page + '/index.html，请重新构建'] })
 }
 
 console.log('=== 体检汇总 ===')

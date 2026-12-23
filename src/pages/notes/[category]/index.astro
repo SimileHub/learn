@@ -2,6 +2,8 @@
 import BaseLayout from '@/layouts/BaseLayout.astro'
 import { Chip } from '@/components/base/badges/chip'
 import { ChevronRightSmall } from '@/components/foundations/icons/chevrons'
+import { CategoryBadge } from '@/components/app/CategoryBadge'
+import { CategoryFilter } from '@/components/app/CategoryFilter'
 import { CategoryProgress } from '@/components/app/CategoryProgress'
 import { ReadStateSync } from '@/components/app/ReadStateSync'
 import { categoryIds, notesOf } from '@/lib/notes'
@@ -14,6 +16,7 @@ export function getStaticPaths() {
 const { category } = Astro.params
 const meta = categoryMeta(category!)
 const list = notesOf(category!)
+const categoryIndex = categoryIds.indexOf(category!) + 1
 const base = import.meta.env.BASE_URL.replace(/\/$/, '')
 const keys = list.map((note) => `${note.category}/${note.slug}`)
 ---
@@ -26,61 +29,84 @@ const keys = list.map((note) => `${note.category}/${note.slug}`)
   activeCategory={category}
 >
   <div class="space-y-4">
-    <section class="rounded-3xl bg-background-secondary-default p-6 sm:p-8">
-      <nav aria-label="面包屑" class="relative flex items-center gap-1.5 text-caption-1-medium text-text-tertiary">
+    <section class="rounded-3xl bg-background-secondary-default p-5 sm:p-6">
+      <nav aria-label="面包屑" class="flex items-center gap-1.5 text-caption-1-medium text-text-tertiary" data-pagefind-ignore>
         <a
           href={`${base}/`}
-          class="rounded-md px-1 py-0.5 transition-colors hover:bg-background-primary-hover hover:text-text-secondary"
+          class="rounded-md py-0.5 transition-colors outline-none hover:text-text-secondary focus-visible:ring-2 focus-visible:ring-border-focus-ring"
         >
           首页
         </a>
-        <ChevronRightSmall className="size-3" />
+        <ChevronRightSmall className="size-3" aria-hidden="true" />
         <span aria-current="page" class="text-text-secondary">{meta.title}</span>
       </nav>
 
-      <div class="relative mt-3 flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 class="text-display-4-semibold text-text-primary">{meta.title}</h1>
+      <div class="mt-3 flex flex-wrap items-center justify-between gap-4">
+        <div class="min-w-0">
+          <div class="flex items-center gap-3">
+            <CategoryBadge index={categoryIndex} accent={meta.accent} className="size-9 rounded-xl text-body-medium" />
+            <h1 class="text-display-4-semibold text-text-primary wrap-anywhere">{meta.title}</h1>
+          </div>
           {meta.description && (
-            <p class="mt-2 max-w-xl text-body-regular text-text-secondary">{meta.description}</p>
+            <p class="mt-1 max-w-xl text-body-regular text-text-secondary">{meta.description}</p>
           )}
         </div>
         <CategoryProgress client:load keys={keys} />
       </div>
     </section>
 
-    <div class="space-y-2">
-      {list.map((note) => (
-        <a
-          href={`${base}/notes/${note.category}/${note.slug}/`}
-          data-note-key={`${note.category}/${note.slug}`}
-          class="group flex items-start gap-4 rounded-3xl bg-background-secondary-default p-5 transition-all duration-200 outline-none hover:-translate-y-0.5 hover:shadow-md focus-visible:ring-2 focus-visible:ring-border-focus-ring"
-        >
-          <span class="min-w-0 flex-1">
-            <span class="flex flex-wrap items-center gap-2">
-              <span class="note-title text-title-3-semibold text-text-primary group-hover:text-accent-500">
-                {note.title}
-              </span>
-              <span class="read-flag">
-                <Chip variant="caption" color="lime">已读</Chip>
-              </span>
+    <section aria-label="分类笔记" class="rounded-3xl bg-background-secondary-default">
+      {list.length > 1 && <CategoryFilter client:load total={list.length} />}
+      <div id="category-notes" class="px-2 py-1 sm:px-3">
+        {list.map((note, index) => (
+          <a
+            href={`${base}/notes/${note.category}/${note.slug}/`}
+            data-note-key={keys[index]}
+            class="group flex items-start gap-3 rounded-xl px-2 py-4 transition-colors outline-none hover:bg-background-secondary-hover focus-visible:ring-2 focus-visible:ring-border-focus-ring sm:scroll-mt-20 sm:gap-4 sm:px-3"
+          >
+            <span aria-hidden="true" class="mt-1 w-5 shrink-0 text-caption-1-medium text-text-tertiary tabular-nums">
+              {String(index + 1).padStart(2, '0')}
             </span>
-            {note.summary && (
-              <span class="mt-1 block text-body-regular text-text-secondary">{note.summary}</span>
-            )}
-            {note.tags.length > 0 && (
-              <span class="mt-2.5 flex flex-wrap gap-1.5">
-                {note.tags.map((tag) => (
-                  <Chip variant="caption" color="neutral">{tag}</Chip>
-                ))}
+            <span class="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-2 sm:gap-y-1">
+              <span class="flex w-full min-w-0 items-center gap-2 sm:w-auto">
+                <span class="note-title text-title-3-semibold text-text-primary wrap-anywhere group-hover:text-accent-500">
+                  {note.title}
+                </span>
+                <span class="read-flag shrink-0">
+                  <Chip variant="caption" color="lime">已读</Chip>
+                </span>
               </span>
-            )}
-          </span>
-          <span class="shrink-0 text-caption-1-regular text-text-tertiary tabular-nums">{note.date}</span>
-        </a>
-      ))}
-    </div>
+              {note.summary && (
+                <span data-note-summary class="w-full text-body-regular text-text-secondary wrap-anywhere sm:order-last">
+                  {note.summary}
+                </span>
+              )}
+              {note.tags.length > 0 && (
+                <span class="flex min-w-0 flex-wrap gap-1">
+                  {note.tags.map((tag) => (
+                    <Chip variant="caption" color="neutral" className="max-w-full whitespace-normal wrap-anywhere">{tag}</Chip>
+                  ))}
+                </span>
+              )}
+              {note.date && (
+                <time datetime={note.date} class="text-caption-1-regular text-text-tertiary tabular-nums sm:ms-auto">
+                  {note.date}
+                </time>
+              )}
+            </span>
+            <ChevronRightSmall className="hidden size-4 shrink-0 self-center text-foreground-icon-tertiary sm:block" aria-hidden="true" />
+          </a>
+        ))}
+      </div>
+    </section>
 
     <ReadStateSync client:load />
   </div>
 </BaseLayout>
+
+<style>
+  /* 按可见行分隔，筛选后首行上方不会多出一条线。 */
+  #category-notes a:not([hidden]) ~ a:not([hidden]) {
+    border-block-start: 1px solid var(--color-separator-border);
+  }
+</style>

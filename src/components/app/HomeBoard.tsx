@@ -1,16 +1,17 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import {
   RiAddLine,
   RiArrowRightLine,
   RiBookOpenLine,
   RiCalendarCheckLine,
+  RiCalendarLine,
   RiCheckLine,
   RiCloseLine,
   RiFireLine,
   RiStackLine,
 } from '@remixicon/react'
 import { StatCards, type Stat } from '@/components/application/dashboard/stat-cards'
-import { Button } from '@/components/base/buttons/button'
+import { Button, ButtonLink } from '@/components/base/buttons/button'
 import { Checkbox } from '@/components/base/checkbox/checkbox'
 import { Input } from '@/components/base/input/input'
 import { ProgressBar } from '@/components/base/progress/progress'
@@ -22,18 +23,17 @@ import {
   formatFullDay,
   longestStreakOf,
   planItems,
-  readCount,
   removePlanItem,
   streakOf,
   togglePlanItem,
   totalCheckIns,
-  undoCheckIn,
   useStudy,
   useToday,
   weekCount,
 } from '@/lib/study'
+import { StudyLandscape } from './StudyLandscape'
 import { CategoryBadge } from './CategoryBadge'
-import { Heatmap, HeatmapLegend } from './Heatmap'
+import { Heatmap, HeatmapLegend, heatmapStart } from './Heatmap'
 
 export interface HomeNote {
   key: string
@@ -63,13 +63,13 @@ function greeting(hour: number): string {
 /** 今日计划圆环：已完成 / 条目数。 */
 function GoalRing({ done, total }: { done: number; total: number }) {
   const size = 132
-  const stroke = 10
+  const stroke = 9
   const radius = (size - stroke) / 2
   const circumference = 2 * Math.PI * radius
   const ratio = total > 0 ? Math.min(1, done / total) : 0
 
   return (
-    <div className="relative flex size-33 shrink-0 items-center justify-center">
+    <div className="goal-ring relative col-start-2 row-start-1 flex size-21 items-center justify-center self-center rounded-full sm:row-span-2 sm:me-7 sm:size-28 xl:me-12 xl:size-32">
       <svg viewBox={`0 0 ${size} ${size}`} className="size-full -rotate-90 text-accent-500" aria-hidden>
         <circle
           cx={size / 2}
@@ -77,7 +77,7 @@ function GoalRing({ done, total }: { done: number; total: number }) {
           r={radius}
           fill="none"
           strokeWidth={stroke}
-          className="stroke-background-tertiary-default"
+          className="stroke-accent-500/15"
         />
         <circle
           cx={size / 2}
@@ -85,26 +85,26 @@ function GoalRing({ done, total }: { done: number; total: number }) {
           r={radius}
           fill="none"
           strokeWidth={stroke}
-          strokeLinecap="round"
+          strokeLinecap={ratio > 0 ? 'round' : 'butt'}
           stroke="currentColor"
           strokeDasharray={circumference}
           strokeDashoffset={circumference * (1 - ratio)}
-          className="transition-[stroke-dashoffset] duration-500"
+          className="transition-[stroke-dashoffset] duration-500 motion-reduce:transition-none"
         />
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center">
-        <span className="text-title-1-semibold text-text-primary tabular-nums">
+        <span className="text-title-2-semibold text-text-primary tabular-nums sm:text-title-1-semibold">
           {done}
-          <span className="text-body-regular text-text-tertiary">/{total}</span>
+          <span className="text-body-regular text-text-secondary">{total ? ` / ${total}` : ' 项'}</span>
         </span>
-        <span className="text-caption-1-regular text-text-tertiary">今日计划</span>
+        <span className="text-caption-2-medium text-text-secondary sm:text-caption-1-medium">今日计划</span>
       </div>
     </div>
   )
 }
 
 /**
- * 首页上半部分：问候与今日计划圆环、指标行、「今天」卡片（当前笔记 + 今日计划 + 接下来读）、打卡记录。
+ * 首页上半部分包含问候与今日计划圆环、指标行、今日学习和打卡记录。
  * 笔记数据在构建时传入并由 React 在服务端渲染成 HTML；计划、打卡与已读状态来自浏览器本地。
  */
 export function HomeBoard({ notes, categories, base }: HomeBoardProps) {
@@ -118,31 +118,36 @@ export function HomeBoard({ notes, categories, base }: HomeBoardProps) {
   const total = totalCheckIns(state)
   const longest = longestStreakOf(state)
   const week = ready ? weekCount(state, today) : 0
-  const read = readCount(state)
+  const weeks = 52
+  const start = ready ? heatmapStart(today, weeks) : ''
+  const visibleCheckIns = ready ? Object.keys(state.checkins).filter((key) => key >= start && key <= today).length : 0
 
   const items = ready ? planItems(state, today) : []
   const doneCount = items.filter((item) => item.done).length
-  const notesByKey = new Map(notes.map((note) => [note.key, note]))
+  const notesByKey = useMemo(() => new Map(notes.map((note) => [note.key, note])), [notes])
   const planned = new Set(items.map((item) => item.noteKey).filter((key): key is string => Boolean(key)))
   const current = notes.find((note) => !state.read[note.key]) ?? notes[0]
   const next = notes
     .filter((note) => !state.read[note.key] && note.key !== current?.key)
     .slice(0, 3)
 
-  const byCategory = new Map<string, { total: number; read: number }>()
+  let read = 0
+  const byCategory = new Map<number, { total: number; read: number }>()
   for (const note of notes) {
-    const entry = byCategory.get(note.categoryTitle) ?? { total: 0, read: 0 }
+    const entry = byCategory.get(note.categoryIndex) ?? { total: 0, read: 0 }
     entry.total += 1
-    if (state.read[note.key]) entry.read += 1
-    byCategory.set(note.categoryTitle, entry)
+    if (state.read[note.key]) {
+      entry.read += 1
+      read += 1
+    }
+    byCategory.set(note.categoryIndex, entry)
   }
   const finishedCategories = [...byCategory.values()].filter((entry) => entry.total > 0 && entry.read === entry.total).length
 
-  const headline = !ready
-    ? '欢迎回来'
-    : items.length > 0
-      ? `${greeting(new Date().getHours())}，今天有 ${items.length} 项计划`
-      : `${greeting(new Date().getHours())}，今天还没排计划`
+  const allRead = notes.length > 0 && read === notes.length
+  const progress = items.length
+    ? doneCount === items.length ? '今天的计划已全部完成。' : `今天还有 ${items.length - doneCount} 项计划待完成。`
+    : week >= state.goal ? `本周打卡 ${week} 天，目标已达成` : `本周打卡 ${week} 天，还差 ${state.goal - week} 天`
 
   const stats: Stat[] = [
     {
@@ -175,89 +180,88 @@ export function HomeBoard({ notes, categories, base }: HomeBoardProps) {
     },
   ]
 
-  const secondaryLink = cx(
-    'inline-flex h-9 items-center gap-1 rounded-2lg bg-background-inner-default px-3 text-body-medium text-accent-500',
-    'transition-colors hover:bg-background-tertiary-default',
-    'outline-none focus-visible:ring-2 focus-visible:ring-border-focus-ring',
-  )
-
   return (
-    <div className="space-y-6">
-      <section className="rounded-3xl bg-background-secondary-default p-6 sm:p-8 lg:p-10">
-        <div className="relative flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
-          <div className="min-w-0">
-            <p className="text-caption-1-medium text-text-tertiary">{today ? formatFullDay(today) : ' '}</p>
-            <h1 className="mt-2 text-display-4-semibold text-text-primary sm:text-display-3-semibold">{headline}</h1>
-            <p className="mt-3 max-w-xl text-body-regular text-text-secondary">
-              {items.length > 0
-                ? `已完成 ${doneCount} / ${items.length} 项。读完记得打个卡。`
-                : '在「今日计划」里写一条今天想完成的事，或者挑一篇没读的笔记加进来。'}
-            </p>
-            <div className="mt-6 flex flex-wrap items-center gap-2">
-              <Button
-                variant={checked ? 'secondary' : 'primary'}
-                size="medium"
-                leadingIcon={checked ? RiCheckLine : RiCalendarCheckLine}
-                disabled={!ready}
-                onClick={() => {
-                  if (!today) return
-                  if (checked) {
-                    undoCheckIn(today)
-                    toast('已撤销今天的打卡')
-                  } else {
-                    checkIn({}, today)
-                    toast.success('打卡成功', { description: `连续 ${streak + 1} 天` })
-                  }
-                }}
-              >
-                {checked ? '今日已打卡' : '今日打卡'}
-              </Button>
-              {current && (
-                <a href={current.href} className={secondaryLink}>
-                  继续读：{current.title}
-                  <RiArrowRightLine className="size-4 shrink-0" aria-hidden />
-                </a>
-              )}
-            </div>
-          </div>
-          <GoalRing done={doneCount} total={items.length} />
+    <div className="space-y-4 sm:space-y-5">
+      <section className="relative isolate grid grid-cols-[minmax(0,1fr)_auto] gap-x-2 gap-y-5 rounded-3xl bg-background-secondary-default px-5 py-6 sm:px-8 sm:py-8">
+        <StudyLandscape />
+        <div className="col-start-1 row-start-1 min-w-0">
+          <p className="flex min-h-4 items-center gap-1.5 text-caption-1-medium text-text-secondary">
+            <RiCalendarLine className="size-3.5" aria-hidden />
+            {today && formatFullDay(today)}
+          </p>
+          <h1 className="mt-2 text-title-1-semibold text-text-primary sm:text-display-4-semibold">
+            {ready ? greeting(new Date().getHours()) : '欢迎回来'}
+          </h1>
+          <p className="mt-1 text-body-regular text-text-secondary">
+            {ready ? progress : '从一篇笔记开始今天的学习。'}
+          </p>
+        </div>
+        <GoalRing done={doneCount} total={items.length} />
+        <div className="col-span-full row-start-2 flex flex-wrap items-center gap-2 sm:col-span-1">
+          {checked ? (
+            <ButtonLink href={`${base}/checkin/`} variant="secondary" leadingIcon={RiCheckLine}>
+              今日已打卡
+            </ButtonLink>
+          ) : (
+            <Button
+              leadingIcon={RiCalendarCheckLine}
+              disabled={!ready}
+              onClick={() => {
+                if (!today) return
+                checkIn({}, today)
+                toast.success('打卡成功', { description: `连续 ${streak + 1} 天` })
+              }}
+            >
+              今日打卡
+            </Button>
+          )}
+          {current && (
+            <ButtonLink href={current.href} variant="secondary" trailingIcon={RiArrowRightLine} title={current.title}>
+              {allRead ? '回顾笔记' : read ? '继续阅读' : '开始阅读'}
+            </ButtonLink>
+          )}
         </div>
       </section>
 
-      <StatCards stats={stats} columns={4} />
+      <StatCards stats={stats} columns={4} className="study-stats gap-3 sm:gap-4" />
 
       <section className="rounded-3xl bg-background-secondary-default p-5 sm:p-6">
         <div className="flex items-center justify-between gap-3">
-          <h2 className="text-title-2-semibold text-text-primary">今天</h2>
+          <h2 className="text-title-2-semibold text-text-primary">今日学习</h2>
           <a href={`${base}/search/`} className="text-body-2-regular text-text-tertiary hover:text-text-primary">
-            全部笔记
+            搜索笔记
           </a>
         </div>
 
-        <div className="mt-4 grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
+        <div className="mt-4 grid grid-cols-[minmax(0,1fr)] gap-5 md:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_360px] xl:gap-6">
           {current ? (
-            <div className="min-w-0 self-start rounded-2xl bg-background-inner-default p-5">
+            <div className="flex min-w-0 flex-col items-start rounded-2xl bg-background-inner-default p-5">
               <div className="flex items-center gap-2 text-caption-1-medium text-text-tertiary">
                 <CategoryBadge index={current.categoryIndex} accent={current.accent} />
                 <span className="truncate">{current.categoryTitle}</span>
                 <span aria-hidden="true">·</span>
                 <span className="shrink-0">约 {current.minutes} 分钟</span>
               </div>
-              <h3 className="mt-3 text-title-1-semibold text-text-primary">{current.title}</h3>
+              <h3 className="mt-3 text-title-2-semibold wrap-anywhere text-text-primary">{current.title}</h3>
               {current.summary && (
                 <p className="mt-2 line-clamp-2 text-body-regular text-text-secondary">{current.summary}</p>
               )}
-              <a
-                href={current.href}
-                className={cx(
-                  'mt-4 inline-flex h-9 items-center gap-1 rounded-2lg bg-linear-to-b from-accent-500 to-accent-600 px-3 text-body-medium text-white',
-                  'transition-opacity hover:opacity-90',
-                  'outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-border-focus-ring',
+              <div className="mt-auto flex flex-wrap items-center gap-2 pt-4">
+                <ButtonLink href={current.href} size="small" variant="secondary" leadingIcon={RiBookOpenLine}>
+                  {allRead ? '重新阅读' : '阅读笔记'}
+                </ButtonLink>
+                {!planned.has(current.key) && (
+                  <Button
+                    size="small"
+                    variant="ghost"
+                    leadingIcon={RiAddLine}
+                    disabled={!ready}
+                    onClick={() => today && addPlanItem(current.title, current.key, today)}
+                  >
+                    加入计划
+                  </Button>
                 )}
-              >
-                开始阅读
-                <RiArrowRightLine className="size-4 shrink-0" aria-hidden />
-              </a>
+              </div>
             </div>
           ) : (
             <p className="min-w-0 self-start text-body-regular text-text-tertiary">还没有笔记。</p>
@@ -311,7 +315,7 @@ export function HomeBoard({ notes, categories, base }: HomeBoardProps) {
                         size="sm"
                         isSelected={item.done}
                         onChange={() => today && togglePlanItem(item.id, today)}
-                        className="min-w-0"
+                        className="min-w-0 wrap-anywhere"
                       >
                         <span className={cx('text-body-regular', item.done ? 'text-text-tertiary line-through' : 'text-text-primary')}>
                           {item.text}
@@ -342,14 +346,14 @@ export function HomeBoard({ notes, categories, base }: HomeBoardProps) {
                 })}
               </ul>
             ) : (
-              <p className="mt-3 text-body-regular text-text-tertiary">还没有计划。写一条，或从下面挑一篇加入。</p>
+              <p className="mt-3 text-body-regular text-text-tertiary">添加一项计划，或从笔记中挑一篇加入。</p>
             )}
 
             <div className="mt-auto pt-5" data-pagefind-ignore>
               <div className="border-t border-separator-border pt-4">
                 <ProgressBar
                   label="本周目标"
-                  value={week}
+                  value={Math.min(week, state.goal)}
                   maxValue={Math.max(1, state.goal)}
                   valueLabel={`${week} / ${state.goal} 天`}
                   size="md"
@@ -408,10 +412,10 @@ export function HomeBoard({ notes, categories, base }: HomeBoardProps) {
           </a>
         </div>
         <div className="mt-4">
-          {today ? <Heatmap state={state} today={today} weeks={52} cell="0.75rem" gap="0.1875rem" /> : <div className="h-24" />}
+          {today ? <Heatmap state={state} today={today} weeks={weeks} cell="0.75rem" gap="0.1875rem" /> : <div className="h-24" />}
         </div>
         <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-          <span className="text-caption-1-regular text-text-tertiary">近一年 · 共 {total} 天</span>
+          <span className="text-caption-1-regular text-text-tertiary">近 {weeks} 周 · 打卡 {visibleCheckIns} 天</span>
           <HeatmapLegend />
         </div>
       </section>

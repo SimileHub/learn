@@ -63,14 +63,7 @@ export interface StudyState {
   settings: StudySettings
 }
 
-const EMPTY: StudyState = {
-  checkins: {},
-  read: {},
-  tasks: {},
-  plan: { items: [], day: '' },
-  goal: 5,
-  settings: { fontSize: 'md' },
-}
+const EMPTY = emptyState()
 
 /** 新的一份空状态（reset 用，避免和 EMPTY 共用对象）。 */
 function emptyState(): StudyState {
@@ -165,128 +158,218 @@ export function formatShortDay(key: string): string {
 
 /* ------------------------------------------------------------------ 存储 */
 
-function normalize(raw: unknown): StudyState {
-  if (!raw || typeof raw !== 'object') return EMPTY
-  const data = raw as Partial<StudyState>
+function isObject(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value)
+}
 
-  const checkins: Record<string, CheckInRecord> = {}
-  for (const [key, value] of Object.entries(data.checkins ?? {})) {
-    if (!value || typeof value !== 'object') continue
-    const record = value as Partial<CheckInRecord>
-    const minutes = Number(record.minutes)
-    checkins[key] = {
-      note: typeof record.note === 'string' ? record.note : '',
-      minutes: Number.isFinite(minutes) && minutes > 0 ? Math.round(minutes) : 0,
-      at: typeof record.at === 'string' ? record.at : '',
+function validDay(value: unknown): value is string {
+  return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) && dateKey(parseKey(value)) === value
+}
+
+function validNoteKey(value: unknown): value is string {
+  return typeof value === 'string' && /^[^/]+\/[^/]+$/.test(value)
+}
+
+/** 旧备份可以缺少后续新增的字段。遇到损坏的条目时中止，避免静默丢掉一部分记录。 */
+function normalize(raw: unknown): StudyState {
+  if (!isObject(raw) || !isObject(raw.checkins)) throw new Error('请选择 Learn 导出的学习备份。')
+  const state = emptyState()
+  for (const [day, record] of Object.entries(raw.checkins)) {
+    if (
+      !validDay(day) ||
+      !isObject(record) ||
+      (record.note !== undefined && typeof record.note !== 'string') ||
+      (record.at !== undefined && typeof record.at !== 'string')
+    ) {
+      throw new Error('备份中的打卡日期或记录无效。')
+    }
+    const minutes = record.minutes === undefined ? 0 : record.minutes
+    if (typeof minutes !== 'number' || !Number.isInteger(minutes) || minutes < 0 || minutes > 600) {
+      throw new Error('备份中的学习时长应为 0 到 600 之间的整数分钟。')
+    }
+    state.checkins[day] = { note: record.note ?? '', minutes, at: record.at ?? '' }
+  }
+
+  if (raw.read !== undefined) {
+    if (!isObject(raw.read)) throw new Error('备份中的已读记录无效。')
+    for (const [key, day] of Object.entries(raw.read)) {
+      if (!validNoteKey(key) || !validDay(day)) throw new Error('备份中的已读笔记或日期无效。')
+      state.read[key] = day
     }
   }
 
-  const read: Record<string, string> = {}
-  for (const [key, value] of Object.entries(data.read ?? {})) {
-    if (typeof value === 'string') read[key] = value
+  function items(list: unknown, isPlan = false): StudyPlanItem[] {
+    if (!Array.isArray(list)) throw new Error('备份中的任务列表无效。')
+    const ids = new Set<string>()
+    return list.map((item) => {
+      if (
+        !isObject(item) ||
+        typeof item.text !== 'string' ||
+        (item.done !== undefined && typeof item.done !== 'boolean') ||
+        (isPlan && item.noteKey !== undefined && !validNoteKey(item.noteKey))
+      ) {
+        throw new Error('备份中的任务或计划格式无效。')
+      }
+      // 旧记录可能没有 id，重复的 id 会让一次勾选同时改变多项。
+      let id = typeof item.id === 'string' ? item.id : ''
+      if (!id || ids.has(id)) id = newTaskId()
+      ids.add(id)
+      return {
+        id,
+        text: item.text,
+        done: item.done ?? false,
+        ...(isPlan && validNoteKey(item.noteKey) ? { noteKey: item.noteKey } : {}),
+      }
+    })
+  }
+  if (raw.tasks !== undefined) {
+    if (!isObject(raw.tasks)) throw new Error('备份中的任务无效。')
+    for (const [day, list] of Object.entries(raw.tasks)) {
+      if (!validDay(day)) throw new Error('备份中的任务日期无效。')
+      state.tasks[day] = items(list)
+    }
+  }
+  if (raw.plan !== undefined) {
+    if (!isObject(raw.plan)) throw new Error('备份中的计划无效。')
+    const day = raw.plan.day ?? ''
+    if (day !== '' && !validDay(day)) throw new Error('备份中的计划日期无效。')
+    state.plan = { items: items(raw.plan.items, true), day }
   }
 
-  const tasks: Record<string, StudyTask[]> = {}
-  for (const [key, value] of Object.entries(data.tasks ?? {})) {
-    if (!Array.isArray(value)) continue
-    tasks[key] = value
-      .filter((item): item is StudyTask => Boolean(item) && typeof item === 'object' && typeof (item as StudyTask).text === 'string')
-      .map((item) => ({ id: String(item.id), text: item.text, done: Boolean(item.done) }))
+  if (raw.goal !== undefined) {
+    if (typeof raw.goal !== 'number' || !Number.isInteger(raw.goal) || raw.goal < 1 || raw.goal > 7) {
+      throw new Error('备份中的每周目标应为 1 到 7 天。')
+    }
+    state.goal = raw.goal
   }
+  if (raw.settings !== undefined) {
+    if (!isObject(raw.settings)) throw new Error('备份中的阅读设置无效。')
+    const size = raw.settings.fontSize ?? 'md'
+    if (size !== 'sm' && size !== 'md' && size !== 'lg') throw new Error('备份中的阅读字号无效。')
+    state.settings.fontSize = size
+  }
+  return state
+}
 
-  const planRaw = (data.plan ?? {}) as Partial<StudyPlan>
-  const plan: StudyPlan = {
-    items: Array.isArray(planRaw.items)
-      ? planRaw.items
-          .filter(
-            (item): item is StudyPlanItem =>
-              Boolean(item) && typeof item === 'object' && typeof (item as StudyPlanItem).text === 'string',
-          )
-          .map((item) => ({
-            id: String(item.id),
-            text: item.text,
-            ...(typeof item.noteKey === 'string' && item.noteKey ? { noteKey: item.noteKey } : {}),
-            done: Boolean(item.done),
-          }))
-      : [],
-    day: typeof planRaw.day === 'string' ? planRaw.day : '',
+/** 只解析和校验，不修改当前数据，供导入确认时预览。 */
+export function parseStudyBackup(json: string): StudyState {
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(json.replace(/^\uFEFF/, ''))
+  } catch {
+    throw new Error('无法解析备份，请选择完整的 JSON 文件。')
   }
-
-  const goal = Number(data.goal)
-  const fontSize = data.settings?.fontSize
-  return {
-    checkins,
-    read,
-    tasks,
-    plan,
-    goal: Number.isFinite(goal) ? Math.min(7, Math.max(1, Math.round(goal))) : 5,
-    settings: { fontSize: fontSize === 'sm' || fontSize === 'lg' ? fontSize : 'md' },
-  }
+  return normalize(parsed)
 }
 
 let cache: StudyState | null = null
+let savedSnapshot: string | null = null
+let storageIssue: 'unreadable' | 'unsaved' | 'conflict' | null = null
 
-function readStorage(): StudyState {
+/** 同一次更新的所有订阅者共享一份快照。读不到旧记录时，不用空状态覆盖它。 */
+export function getStudyState(): StudyState {
   if (typeof window === 'undefined') return EMPTY
+  if (cache) return cache
   try {
     const raw = window.localStorage.getItem(STUDY_STORAGE_KEY)
-    return raw ? normalize(JSON.parse(raw)) : EMPTY
+    cache = raw === null ? EMPTY : parseStudyBackup(raw)
+    savedSnapshot = raw
+    storageIssue = null
   } catch {
-    return EMPTY
+    storageIssue = 'unreadable'
+    cache = EMPTY
   }
-}
-
-/** 当前状态。同一份数据在两次写入之间返回同一个对象，useSyncExternalStore 才不会反复重渲染。 */
-export function getStudyState(): StudyState {
-  if (cache === null) cache = readStorage()
   return cache
 }
 
-function commit(next: StudyState): void {
-  cache = next
+function commit(next: StudyState, replace = false): void {
   if (typeof window === 'undefined') return
-  try {
-    window.localStorage.setItem(STUDY_STORAGE_KEY, JSON.stringify(next))
-  } catch {
-    // 隐私模式或存储已满：仍然更新内存里的状态，本次会话内可用。
+  if (replace || storageIssue !== 'unreadable') {
+    try {
+      // 写入失败、后台休眠或 storage 事件尚未送达时，快照可能已落后于另一页。
+      if (!replace && window.localStorage.getItem(STUDY_STORAGE_KEY) !== savedSnapshot) {
+        storageIssue = 'conflict'
+      } else {
+        const json = JSON.stringify(next)
+        window.localStorage.setItem(STUDY_STORAGE_KEY, json)
+        savedSnapshot = json
+        storageIssue = null
+      }
+    } catch {
+      // 整份替换必须成功写盘后才生效。日常改动则允许留在当前页并导出。
+      if (replace) throw new Error('无法写入浏览器存储，原有数据未更改。请检查可用空间和存储权限。')
+      storageIssue = 'unsaved'
+    }
   }
+  cache = next
   window.dispatchEvent(new CustomEvent(STUDY_CHANGE_EVENT))
 }
 
+function refreshStudy() {
+  // 标签页自己还没保存的修改不能被外部事件覆盖。
+  if (storageIssue && cache !== EMPTY) return
+  cache = null
+  window.dispatchEvent(new CustomEvent(STUDY_CHANGE_EVENT))
+}
+
+function onStorage(event: StorageEvent) {
+  if (event.key === null || event.key === STUDY_STORAGE_KEY) refreshStudy()
+}
+
+function onPageShow(event: PageTransitionEvent) {
+  if (event.persisted) refreshStudy()
+}
+
+let subscriptions = 0
+
 export function subscribeStudy(listener: () => void): () => void {
   if (typeof window === 'undefined') return () => {}
-  const onChange = () => {
-    cache = null
-    listener()
+  if (subscriptions++ === 0) {
+    window.addEventListener('storage', onStorage)
+    window.addEventListener('pageshow', onPageShow)
   }
-  const onStorage = (event: StorageEvent) => {
-    if (event.key === null || event.key === STUDY_STORAGE_KEY) {
-      cache = null
-      listener()
-    }
-  }
-  window.addEventListener(STUDY_CHANGE_EVENT, onChange)
-  window.addEventListener('storage', onStorage)
+  window.addEventListener(STUDY_CHANGE_EVENT, listener)
   return () => {
-    window.removeEventListener(STUDY_CHANGE_EVENT, onChange)
-    window.removeEventListener('storage', onStorage)
+    window.removeEventListener(STUDY_CHANGE_EVENT, listener)
+    if (--subscriptions === 0) {
+      window.removeEventListener('storage', onStorage)
+      window.removeEventListener('pageshow', onPageShow)
+    }
   }
 }
 
-/** 订阅学习记录。服务端渲染时返回空状态，水合后再读到本地数据。 */
 export function useStudy(): StudyState {
   return useSyncExternalStore(subscribeStudy, getStudyState, () => EMPTY)
 }
 
-/**
- * 今天的日期键；水合之前是 null。
- *
- * 构建时的「今天」和读者打开页面时的「今天」可能不是同一天，所以日期相关的
- * 界面都等挂载后再渲染，避免水合不一致。
- */
+export function useStorageIssue() {
+  return useSyncExternalStore(subscribeStudy, () => {
+    getStudyState()
+    return storageIssue
+  }, () => null)
+}
+
+/** 按本地午夜更新。后台休眠或浏览器从历史缓存恢复后也要重新核对日期。 */
 export function useToday(): string | null {
   const [today, setToday] = useState<string | null>(null)
-  useEffect(() => setToday(todayKey()), [])
+  useEffect(() => {
+    let timer: number
+    const refresh = () => {
+      window.clearTimeout(timer)
+      const now = new Date()
+      setToday(dateKey(now))
+      const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1)
+      timer = window.setTimeout(refresh, midnight.getTime() - now.getTime())
+    }
+    refresh()
+    document.addEventListener('visibilitychange', refresh)
+    window.addEventListener('pageshow', refresh)
+    return () => {
+      window.clearTimeout(timer)
+      document.removeEventListener('visibilitychange', refresh)
+      window.removeEventListener('pageshow', refresh)
+    }
+  }, [])
   return today
 }
 
@@ -357,6 +440,7 @@ export function removeTask(id: string, date: string = todayKey()): void {
 }
 
 export function setGoal(goal: number): void {
+  if (!Number.isFinite(goal)) return
   commit({ ...getStudyState(), goal: Math.min(7, Math.max(1, Math.round(goal))) })
 }
 
@@ -370,18 +454,24 @@ export function exportStudy(): string {
   return JSON.stringify(getStudyState(), null, 2)
 }
 
-/** 导入备份；格式不对时抛错，调用方负责提示。 */
-export function importStudy(json: string): void {
-  const parsed = JSON.parse(json)
-  if (!parsed || typeof parsed !== 'object' || typeof parsed.checkins !== 'object') {
-    throw new Error('不是有效的学习数据文件')
-  }
-  commit(normalize(parsed))
+export function downloadStudyBackup(): void {
+  const url = URL.createObjectURL(new Blob([exportStudy()], { type: 'application/json' }))
+  const link = document.createElement('a')
+  link.href = url
+  link.download = `learn-study-${todayKey()}.json`
+  document.body.append(link)
+  link.click()
+  link.remove()
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 
-/** 清空全部学习记录（不可恢复，调用方要先确认）。 */
+/** 导入和清空都需要调用方先确认覆盖。 */
+export function importStudy(json: string): void {
+  commit(parseStudyBackup(json), true)
+}
+
 export function resetStudy(): void {
-  commit(emptyState())
+  commit(emptyState(), true)
 }
 
 /** 某一天标记为已读的笔记 key（`分类/slug`）。 */

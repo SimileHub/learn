@@ -1,5 +1,5 @@
 import matter from 'gray-matter'
-import { Marked } from 'marked'
+import { Marked, Renderer } from 'marked'
 import { codeToHtml } from 'shiki'
 import { categoryMeta } from '@/data/categories'
 import { expandDisplayMath, mathExtensions } from './math'
@@ -154,7 +154,16 @@ async function highlightCode(code: string, lang: string): Promise<string> {
 
 // 公式渲染：行内代码会自动识别数学片段并交给 KaTeX；也支持 $...$ / $$...$$。
 // breaks：题目原文常按行给图例 / 对话 / 输入格式，源码换行即渲染成换行。
-const markdown = new Marked({ breaks: true, extensions: mathExtensions })
+const markdown = new Marked({
+  breaks: true,
+  extensions: mathExtensions,
+  renderer: {
+    table(token) {
+      // 仅外层容器滚动，保留原生表格语义和列对齐。
+      return `<div class="note-table-scroll" tabindex="0" role="region" aria-label="表格">${Renderer.prototype.table.call(this, token)}</div>\n`
+    },
+  },
+})
 
 const CODE_BLOCK_RE = /<pre><code(?: class="language-([^"\s]+)")?>([\s\S]*?)<\/code><\/pre>/g
 

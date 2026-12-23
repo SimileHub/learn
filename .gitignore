@@ -3,20 +3,25 @@ node_modules/
 .pnpm-store/
 
 # ── 构建产物（npm run build / CI 生成，不要提交）────────
-dist/
-.astro/
-.vite/
+/dist/
+/.astro/
+/.vite/
 *.tsbuildinfo
 
 # ── 本地工具缓存 ──────────────────────────────────────
-.npm-cache/
-.npm/
+/.npm-cache/
+/.npm/
+/.cache/
 
 # ── 本地环境变量与密钥（示例文件保留）─────────────────
 .env
 .env.*
-!.env.example
 *.local
+!.env.example
+!.env.*.example
+
+# ── 设置页导出的个人学习记录（包括浏览器重名副本）─────
+learn-study-????-??-??*.json
 
 # ── 日志 ──────────────────────────────────────────────
 *.log
@@ -39,12 +44,15 @@ Thumbs.db
 ehthumbs.db
 Desktop.ini
 
-# ── 测试与覆盖率（以后加测试时用）─────────────────────
-coverage/
-.playwright/
-playwright-report/
-test-results/
+# ── 测试产物（限定在项目根目录，避免误伤同名笔记分类）──
+/coverage/
+/.playwright/
+/.playwright-mcp/
+/playwright-report/
+/test-results/
+/screenshots/
 
 # ── 临时文件 ──────────────────────────────────────────
+/tmp/
 *.tmp
 *.bak

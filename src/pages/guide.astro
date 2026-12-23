@@ -26,13 +26,13 @@ const groups = categoryIds.map((id, index) => ({
     <section class="rounded-3xl bg-background-secondary-default p-6">
       <div class="flex items-center gap-3">
         <span
-          class="flex size-9 shrink-0 items-center justify-center rounded-full bg-accent-50 text-accent-600 dark:bg-accent-500/15 dark:text-accent-300"
+          class="flex size-9 shrink-0 items-center justify-center rounded-xl bg-accent-500/10 text-status-blue-text"
         >
           <RiCompass3Line className="size-4" aria-hidden />
         </span>
         <div>
           <h1 class="text-title-2-semibold text-text-primary">怎么用这个站</h1>
-          <p class="text-caption-1-regular text-text-tertiary">目标是「用 AI 开发时不卡壳」，不是成为专家。</p>
+          <p class="text-caption-1-regular text-text-tertiary">从第一篇笔记开始，记录学习进度。</p>
         </div>
       </div>
       <div class="mt-4 grid gap-3 sm:grid-cols-3">
@@ -68,7 +68,7 @@ const groups = categoryIds.map((id, index) => ({
 
     <section class="rounded-3xl bg-background-secondary-default p-5">
       <h2 class="text-title-3-semibold text-text-primary">卡壳时先看这里</h2>
-      <div class="mt-4 overflow-x-auto rounded-2xl bg-background-inner-default">
+      <div class="relative mt-4 overflow-x-auto rounded-2xl bg-background-inner-default">
         <table class="w-full border-collapse">
           <caption class="sr-only">常见卡壳场景与先检查什么</caption>
           <thead>
@@ -80,7 +80,7 @@ const groups = categoryIds.map((id, index) => ({
           <tbody class="divide-y divide-separator-border">
             {GUIDE.scenarios.map((scenario) => (
               <tr>
-                <th scope="row" class="w-44 px-4 py-3 text-start align-top text-body-medium text-text-primary">
+                <th scope="row" class="w-1/3 px-3 py-3 text-start align-top text-body-medium text-text-primary sm:w-44 sm:px-4">
                   {scenario.scene}
                 </th>
                 <td class="px-4 py-3 align-top text-body-regular text-text-secondary">{scenario.first}</td>

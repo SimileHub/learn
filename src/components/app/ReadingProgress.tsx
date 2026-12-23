@@ -7,22 +7,24 @@ export function ReadingProgress({ targetId }: { targetId: string }) {
 
   useEffect(() => {
     const target = document.getElementById(targetId)
-    if (!target) return
+    const container = target?.closest<HTMLElement>('[data-content-scroll]')
+    if (!target || !container) return
 
     const update = () => {
-      const rect = target.getBoundingClientRect()
-      const total = rect.height - window.innerHeight
-      const value = total <= 0 ? (rect.top < window.innerHeight ? 100 : 0) : (-rect.top / total) * 100
-      setPercentage(Math.min(100, Math.max(0, value)))
+      const total = container.scrollHeight - container.clientHeight
+      const offset = Math.max(0, container.scrollTop)
+      setPercentage(total - offset <= 1 ? 100 : Math.floor((offset / total) * 100))
     }
 
     update()
-    // 页面是在内部滚动容器里滚的，所以用捕获阶段监听所有滚动。
-    window.addEventListener('scroll', update, { capture: true, passive: true })
-    window.addEventListener('resize', update)
+    // 字号、图片加载、折叠目录都会改变可滚动距离。
+    const resize = new ResizeObserver(update)
+    resize.observe(container)
+    resize.observe(target)
+    container.addEventListener('scroll', update, { passive: true })
     return () => {
-      window.removeEventListener('scroll', update, { capture: true })
-      window.removeEventListener('resize', update)
+      container.removeEventListener('scroll', update)
+      resize.disconnect()
     }
   }, [targetId])
 

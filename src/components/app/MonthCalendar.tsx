@@ -44,14 +44,15 @@ export function MonthCalendar({
               disabled={isFuture}
               onClick={() => onSelect(cell.key)}
               aria-pressed={isSelected}
+              aria-current={isToday ? 'date' : undefined}
               aria-label={`${cell.key}${record ? ' 已打卡' : ' 未打卡'}`}
               className={cx(
-                'relative flex aspect-square flex-col items-center justify-center rounded-2lg text-body-medium transition-colors',
+                'relative flex aspect-square max-h-16 w-full flex-col items-center justify-center rounded-2lg text-body-medium transition-colors',
                 'outline-none focus-visible:ring-2 focus-visible:ring-border-focus-ring',
                 isSelected
-                  ? 'bg-accent-500 text-white'
+                  ? 'bg-accent-600 text-text-white'
                   : record
-                    ? 'bg-accent-500/10 text-accent-700 hover:bg-accent-500/20 dark:text-accent-300'
+                    ? 'bg-accent-500/10 text-status-blue-text hover:bg-accent-500/20'
                     : 'text-text-primary hover:bg-background-secondary-hover',
                 !cell.inMonth && !isSelected && !record && 'text-text-tertiary',
                 isToday && !isSelected && 'ring-1 ring-inset ring-accent-500/50',
@@ -59,7 +60,7 @@ export function MonthCalendar({
               )}
             >
               {cell.day}
-              {record && !isSelected && <span className="absolute bottom-1.5 size-1 rounded-full bg-accent-500" />}
+              {record && !isSelected && <span className="absolute bottom-0.5 size-1 rounded-full bg-accent-500 sm:bottom-1.5" />}
             </button>
           )
         })}
